@@ -4,6 +4,9 @@ Wards, shifts, attendance, charge nurses and handovers. HTTP 8083, gRPC 9093, DB
 
 - **REST:** `/api/v1/wards`, `/api/v1/shift-definitions`, `/api/v1/staffing-requirements`, `/api/v1/attendance`,
   `/api/v1/charge-assignments`, `/api/v1/charge-succession`, `/api/v1/handovers`.
+- **Staffing rules:** `POST /api/v1/staffing-requirements` answers 409 when a rule for the same scope, ward, role and
+  shift exists, whatever its ratio or floor. `GET /api/v1/staffing-requirements` lists every rule (both: ADMIN with
+  `MANAGE_SYSTEM_CONFIG`). If the data holds duplicates anyway, the highest result counts and a WARN is logged.
 - **gRPC server (9093):** `WardVerificationService.WardExists` (by ward `publicId`; used by auth, patient and round to
   verify ward ids), `ChargeVerificationService.IsActiveChargeNurse` (round, care-task) and
   `ChargeVerificationService.GetActiveChargeNurse` (`ward_id` → `{found, nurse_id}`; malformed id → `INVALID_ARGUMENT`;

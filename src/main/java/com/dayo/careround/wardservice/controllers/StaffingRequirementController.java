@@ -12,6 +12,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -26,6 +27,13 @@ public class StaffingRequirementController {
     @PreAuthorize("hasRole('ADMIN') and hasAuthority('PERM_MANAGE_SYSTEM_CONFIG')")
     public ResponseEntity<StaffingRequirementResponse> create(@Valid @RequestBody CreateStaffingRequirementRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(staffingRequirementService.create(request));
+    }
+
+    // Every rule, hospital defaults and ward overrides. Same access as creating one.
+    @GetMapping
+    @PreAuthorize("hasRole('ADMIN') and hasAuthority('PERM_MANAGE_SYSTEM_CONFIG')")
+    public ResponseEntity<List<StaffingRequirementResponse>> list() {
+        return ResponseEntity.ok(staffingRequirementService.list());
     }
 
     @GetMapping("/effective")
