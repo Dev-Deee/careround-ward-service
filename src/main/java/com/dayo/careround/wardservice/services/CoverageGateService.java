@@ -1,6 +1,5 @@
 package com.dayo.careround.wardservice.services;
 
-import com.dayo.careround.wardservice.data.models.StaffingRequirement;
 import com.dayo.careround.wardservice.data.models.enums.AttendanceStatus;
 import com.dayo.careround.wardservice.data.models.enums.StaffingRole;
 import com.dayo.careround.wardservice.data.repositories.AttendanceRepository;
@@ -24,12 +23,7 @@ public class CoverageGateService {
         int presentAfterClockOut = currentlyPresent - 1;
 
         int census = patientCensusClient.getAdmittedCount(wardId);
-        StaffingRequirement requirement = staffingRequirementService.resolve(wardId, role, shiftId);
-
-        int effectiveRequired = Math.max(
-                requirement.getFloor(),
-                (int) Math.ceil((double) census / requirement.getRatio())
-        );
+        int effectiveRequired = staffingRequirementService.requiredStaff(wardId, role, shiftId, census);
 
         return presentAfterClockOut < effectiveRequired;
     }

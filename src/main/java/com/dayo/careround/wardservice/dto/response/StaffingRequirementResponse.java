@@ -12,5 +12,6 @@ public record StaffingRequirementResponse(
         StaffingRole role,
         String shiftName,
         int ratio,
-        int floor
+        int floor,
+        UUID shiftId
 ) {}

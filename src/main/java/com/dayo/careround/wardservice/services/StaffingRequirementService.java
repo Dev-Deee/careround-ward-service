@@ -10,13 +10,17 @@ import com.dayo.careround.wardservice.data.repositories.StaffingRequirementRepos
 import com.dayo.careround.wardservice.dto.request.CreateStaffingRequirementRequest;
 import com.dayo.careround.wardservice.dto.response.EffectiveStaffingResponse;
 import com.dayo.careround.wardservice.dto.response.StaffingRequirementResponse;
+import com.dayo.careround.wardservice.exception.DuplicateStaffingRequirementException;
 import com.dayo.careround.wardservice.exception.InvalidStaffingRequirementException;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.util.List;
 import java.util.UUID;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class StaffingRequirementService {
@@ -35,6 +39,12 @@ public class StaffingRequirementService {
             throw new InvalidStaffingRequirementException("wardId must be null for a HOSPITAL_DEFAULT requirement");
         }
 
+        // Same scope, ward, role and shift is the same rule, also when the ratio or floor differs.
+        staffingRequirementRepository.lockForCreate();
+        if (!find(request.scope(), request.wardId(), request.role(), request.shiftId()).isEmpty()) {
+            throw new DuplicateStaffingRequirementException("A staffing requirement for this scope, ward, role and shift already exists");
+        }
+
         StaffingRequirement requirement = new StaffingRequirement();
         requirement.setScope(request.scope());
         requirement.setWardId(request.wardId());
@@ -48,21 +58,39 @@ public class StaffingRequirementService {
         return toResponse(requirement);
     }
 
-    public StaffingRequirement resolve(UUID wardId, StaffingRole role, UUID shiftId) {
-        return staffingRequirementRepository
-                .findByScopeAndWardIdAndRoleAndShiftId(StaffingScope.WARD_OVERRIDE, wardId, role, shiftId)
-                .orElseGet(() -> staffingRequirementRepository
-                        .findByScopeAndRoleAndShiftId(StaffingScope.HOSPITAL_DEFAULT, role, shiftId)
-                        .orElseThrow(() -> new InvalidStaffingRequirementException(
-                                "No staffing requirement configured for role=" + role + ", shift=" + shiftId)));
+    public List<StaffingRequirementResponse> list() {
+        return staffingRequirementRepository.findAllWithShift().stream().map(this::toResponse).toList();
+    }
+
+    // The ward's own rule, or else the hospital default. If duplicates exist anyway, the safest one counts: the most staff.
+    public int requiredStaff(UUID wardId, StaffingRole role, UUID shiftId, int census) {
+        List<StaffingRequirement> rules = find(StaffingScope.WARD_OVERRIDE, wardId, role, shiftId);
+        if (rules.isEmpty()) rules = find(StaffingScope.HOSPITAL_DEFAULT, null, role, shiftId);
+        if (rules.isEmpty()) {
+            throw new InvalidStaffingRequirementException("No staffing requirement configured for role=" + role + ", shift=" + shiftId);
+        }
+        if (rules.size() > 1) {
+            log.warn("{} duplicate {} staffing requirements for ward {}, role {}, shift {}: using the highest result",
+                    rules.size(), rules.get(0).getScope(), wardId, role, shiftId);
+        }
+        return rules.stream().mapToInt(rule -> required(rule, census)).max().getAsInt();
+    }
+
+    // A ratio below 1 cannot be created through the API; if a row has one, only its floor counts.
+    private static int required(StaffingRequirement rule, int census) {
+        int byRatio = rule.getRatio() < 1 ? 0 : (int) Math.ceil((double) census / rule.getRatio());
+        return Math.max(rule.getFloor(), byRatio);
+    }
+
+    private List<StaffingRequirement> find(StaffingScope scope, UUID wardId, StaffingRole role, UUID shiftId) {
+        return scope == StaffingScope.WARD_OVERRIDE
+                ? staffingRequirementRepository.findByScopeAndWardIdAndRoleAndShiftId(scope, wardId, role, shiftId)
+                : staffingRequirementRepository.findByScopeAndRoleAndShiftId(scope, role, shiftId);
     }
 
     public EffectiveStaffingResponse getEffectiveStaffing(UUID wardId, StaffingRole role, UUID shiftId) {
-        StaffingRequirement requirement = resolve(wardId, role, shiftId);
-
         int census = patientCensusClient.getAdmittedCount(wardId);
-        int effectiveRequired = Math.max(requirement.getFloor(),
-                (int) Math.ceil((double) census / requirement.getRatio()));
+        int effectiveRequired = requiredStaff(wardId, role, shiftId, census);
 
         int currentlyPresent = attendanceRepository
                 .findByWardIdAndStaffRoleAndStatus(wardId, role, AttendanceStatus.CLOCKED_IN)
@@ -76,7 +104,7 @@ public class StaffingRequirementService {
         return new StaffingRequirementResponse(
                 requirement.getId(), requirement.getScope(), requirement.getWardId(),
                 requirement.getRole(), requirement.getShift().getName(),
-                requirement.getRatio(), requirement.getFloor()
+                requirement.getRatio(), requirement.getFloor(), requirement.getShift().getId()
         );
     }
 }
