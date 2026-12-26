@@ -14,5 +14,5 @@ public interface HandoverRepository extends JpaRepository<Handover, UUID> {
 
     Page<Handover> findByWardId(UUID wardId, Pageable pageable);
     Page<Handover> findByWardIdAndStatus(UUID wardId, HandoverStatus status, Pageable pageable);
-    Optional<Handover> findByWardIdAndOutgoingChargeNurseIdAndStatus(UUID wardId, UUID outgoingChargeNurseId, HandoverStatus status);
+    boolean existsByWardIdAndOutgoingChargeNurseIdAndStatus(UUID wardId, UUID outgoingChargeNurseId, HandoverStatus status);
 }

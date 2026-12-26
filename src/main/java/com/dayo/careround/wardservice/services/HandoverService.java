@@ -32,8 +32,7 @@ public class HandoverService {
 
     public boolean isSupervisionHandedOver(UUID wardId, UUID outgoingChargeNurseId) {
         return handoverRepository
-                .findByWardIdAndOutgoingChargeNurseIdAndStatus(wardId, outgoingChargeNurseId, HandoverStatus.HANDED_OVER)
-                .isPresent();
+                .existsByWardIdAndOutgoingChargeNurseIdAndStatus(wardId, outgoingChargeNurseId, HandoverStatus.HANDED_OVER);
     }
 
     @Transactional
