@@ -1,5 +1,9 @@
 package com.dayo.careround.wardservice.data.repositories;
 
+import java.time.Instant;
+import java.util.Collection;
+import org.springframework.data.repository.query.Param;
+import org.springframework.data.jpa.repository.Query;
 import com.dayo.careround.wardservice.data.models.Attendance;
 import com.dayo.careround.wardservice.data.models.enums.AttendanceStatus;
 import com.dayo.careround.wardservice.data.models.enums.StaffingRole;
@@ -18,6 +22,14 @@ public interface AttendanceRepository extends JpaRepository<Attendance, UUID> {
     List<Attendance> findByWardIdAndStaffRoleAndStatus(UUID wardId, StaffingRole staffRole, AttendanceStatus status);
 
     Optional<Attendance> findByStaffIdAndStatus(UUID staffId, AttendanceStatus status);
+
+    List<Attendance> findByStaffIdInAndStatus(Collection<UUID> staffIds, AttendanceStatus status);
+
+    boolean existsByStaffIdAndWardIdAndClockOutAtGreaterThanEqual(UUID staffId, UUID wardId, Instant since);
+
+    // One change at a time of a person's attendance. Taken before it is read, released at commit.
+    @Query(value = "select 1 from (select pg_advisory_xact_lock(hashtextextended('attendance:' || cast(:staffId as text), 0))) l", nativeQuery = true)
+    Integer lockStaff(@Param("staffId") UUID staffId);
 
     Page<Attendance> findByWardId(UUID wardId, Pageable pageable);
     Page<Attendance> findByWardIdAndStatus(UUID wardId, AttendanceStatus status, Pageable pageable);

@@ -30,10 +30,10 @@ public class HandoverService {
     private final ShiftResolutionService shiftResolutionService;
     private final ChargeAssignmentRepository chargeAssignmentRepository;
 
-    public boolean isSupervisionHandedOver(UUID wardId, UUID outgoingChargeNurseId) {
-        return handoverRepository
-                .findByWardIdAndOutgoingChargeNurseIdAndStatus(wardId, outgoingChargeNurseId, HandoverStatus.HANDED_OVER)
-                .isPresent();
+    /** Signed off since this nurse was given charge: a handover of an earlier shift does not count. */
+    public boolean isSupervisionHandedOver(UUID wardId, UUID outgoingChargeNurseId, Instant inChargeSince) {
+        return handoverRepository.existsByWardIdAndOutgoingChargeNurseIdAndStatusAndSignedOffAtGreaterThanEqual(
+                wardId, outgoingChargeNurseId, HandoverStatus.HANDED_OVER, inChargeSince);
     }
 
     @Transactional

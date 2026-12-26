@@ -5,5 +5,6 @@ import java.util.UUID;
 public record WardResponse(
    UUID publicId,
    String name,
-   int capacity
+   int capacity,
+   String phone // null when nobody has entered one
 ) {}

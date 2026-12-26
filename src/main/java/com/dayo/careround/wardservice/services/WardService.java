@@ -18,11 +18,23 @@ import java.util.UUID;
 public class WardService {
 
     private final WardRepository wardRepository;
+    private final AuditLogService auditLogService;
 
     @Transactional
     public WardResponse create(CreateWardRequest request) {
         Ward ward = WardMapper.toWard(request);
         wardRepository.save(ward);
+        return WardMapper.toWardResponse(ward);
+    }
+
+    @Transactional
+    public WardResponse setPhone(UUID publicId, String phone, UUID adminId) {
+        Ward ward = wardRepository.findByPublicId(publicId)
+                .orElseThrow(() -> new WardNotFoundException("No ward with that public id"));
+        ward.setPhone(WardMapper.phone(phone));
+        wardRepository.save(ward);
+        auditLogService.log(adminId, "ADMIN", "WARD_PHONE_CHANGED", "Ward", publicId, publicId, // no number in the log
+                ward.getPhone() == null ? "The ward's phone number was removed" : "The ward's phone number was changed");
         return WardMapper.toWardResponse(ward);
     }
 

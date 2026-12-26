@@ -39,6 +39,13 @@ public class AttendanceController {
         return ResponseEntity.ok(wardReadService.attendance(principal, wardId, status, role, page, size));
     }
 
+    // My own open record; 204 when I am not clocked in.
+    @GetMapping("/mine")
+    @PreAuthorize("hasRole('NURSE') or hasRole('DOCTOR')")
+    public ResponseEntity<AttendanceResponse> mine(@AuthenticationPrincipal CareRoundPrincipal principal) {
+        return attendanceService.mine(principal.userId()).map(ResponseEntity::ok).orElseGet(() -> ResponseEntity.noContent().build());
+    }
+
     // Staff id, role and ward are taken from the JWT; the body is optional.
     @PostMapping("/clock-in")
     @PreAuthorize("hasRole('NURSE') or hasRole('DOCTOR')")

@@ -14,5 +14,6 @@ public record AttendanceResponse(
         Instant clockInAt,
         Instant clockOutAt,
         AttendanceStatus status,
-        StaffingRole staffRole
+        StaffingRole staffRole,
+        UUID shiftId
 ) {}

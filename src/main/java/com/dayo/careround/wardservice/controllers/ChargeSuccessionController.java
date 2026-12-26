@@ -1,5 +1,9 @@
 package com.dayo.careround.wardservice.controllers;
 
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.GetMapping;
+import java.util.UUID;
+import com.dayo.careround.wardservice.dto.response.ChargeVacancyResponse;
 import com.dayo.careround.wardservice.dto.request.ClaimChargeRequest;
 import com.dayo.careround.wardservice.security.CareRoundPrincipal;
 import com.dayo.careround.wardservice.services.ChargeSuccessionService;
@@ -19,6 +23,13 @@ import org.springframework.web.bind.annotation.RestController;
 public class ChargeSuccessionController {
 
     private final ChargeSuccessionService chargeSuccessionService;
+
+    // For a nurse clocked in on the ward (checked in the service): whether charge is open to claim, and until when.
+    @GetMapping
+    @PreAuthorize("hasRole('NURSE')")
+    public ResponseEntity<ChargeVacancyResponse> vacancy(@RequestParam UUID wardId, @AuthenticationPrincipal CareRoundPrincipal principal) {
+        return ResponseEntity.ok(chargeSuccessionService.vacancy(wardId, principal.userId()));
+    }
 
     // Only an on-shift nurse of that ward may claim (checked in the service).
     @PostMapping("/claim")

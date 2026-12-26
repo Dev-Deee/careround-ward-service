@@ -83,6 +83,13 @@ public class GlobalExceptionHandler {
         return buildResponse(HttpStatus.NOT_FOUND, "No endpoint " + ex.getHttpMethod() + " /" + ex.getResourcePath());
     }
 
+    // patient-, user- or auth-service did not answer. Nothing was saved.
+    @ExceptionHandler(io.grpc.StatusRuntimeException.class)
+    public ResponseEntity<Map<String, Object>> handleGrpc(io.grpc.StatusRuntimeException ex) {
+        log.warn("Another service did not answer: {}", ex.getStatus().getCode());
+        return buildResponse(HttpStatus.SERVICE_UNAVAILABLE, "Another part of CareRound did not answer. Nothing was saved: try again in a moment");
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Map<String, Object>> handleGeneral(Exception ex) {
         // Logged with the stack trace so unexpected failures are visible; the client still gets only the generic body.
