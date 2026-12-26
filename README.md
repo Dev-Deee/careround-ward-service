@@ -26,6 +26,7 @@ Paged lists use `page` (0-based) and `size` (default 20, max 100; larger is clam
 | `GET /api/v1/handovers?wardId&status&page&size` | ADMIN, or the ward's active charge nurse | `status` `PENDING`/`HANDED_OVER`. Newest `initiatedAt` first. |
 | `GET /api/v1/handovers/{publicId}` | the outgoing/incoming nurse named on it, the ward's active charge nurse, or ADMIN | Handover plus shift names and `notes [{id, patientId, note, urgency}]`, URGENT → WATCH → ROUTINE. |
 | `GET /api/v1/wards?page&size` | any authenticated | With `page` or `size`: the envelope, sorted by name (the database's `en_US` collation, which ignores spaces at the first level). Without either: the old bare array (**deprecated**, kept for existing callers). |
+| `GET /api/v1/wards/audit?wardId&actorId&action&from&to&page&size` | ADMIN with `VIEW_AUDIT_LOGS` | Changes of charge (`CHARGE_GRANTED`, `CHARGE_TRANSFERRED`, `CHARGE_CLAIMED`, `CHARGE_AUTO_ASSIGNED`) and staffing overrides (`COVERAGE_GATE_OVERRIDE`), newest first. Read only. |
 
 Unknown ward → 404; a non-supervisor → 403; missing `wardId` or a bad enum → 400.
 
