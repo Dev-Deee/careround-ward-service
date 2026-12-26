@@ -64,12 +64,12 @@ class StaffChangesTest {
         ChargeAssignment held = new ChargeAssignment();
         held.setWardId(ward);
         when(charge.findByNurseIdAndStatus(nurse, ChargeAssignmentStatus.ACTIVE)).thenReturn(List.of(held));
-        assertThat(attendanceService.endDuty(nurse, admin.userId())).containsExactly(ward);
+        assertThat(attendanceService.endDuty(nurse, admin.userId(), false)).containsExactly(ward);
         assertThat(present.getStatus()).isEqualTo(AttendanceStatus.CLOCKED_IN);
         verifyNoInteractions(audit);
 
         when(charge.findByNurseIdAndStatus(nurse, ChargeAssignmentStatus.ACTIVE)).thenReturn(List.of());
-        assertThat(attendanceService.endDuty(nurse, admin.userId())).isEmpty();
+        assertThat(attendanceService.endDuty(nurse, admin.userId(), false)).isEmpty();
         assertThat(present.getStatus()).isEqualTo(AttendanceStatus.CLOCKED_OUT);
         verify(audit).log(eq(admin.userId()), eq("ADMIN"), eq("ACCOUNT_SWITCHED_OFF"), any(), eq(nurse), eq(ward), any());
     }

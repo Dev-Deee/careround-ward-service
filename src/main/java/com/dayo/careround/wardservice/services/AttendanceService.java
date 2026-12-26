@@ -144,13 +144,14 @@ public class AttendanceService {
      * charge nothing changes and the wards are returned: someone else must be in charge first.
      */
     @Transactional
-    public List<UUID> endDuty(UUID staffId, UUID adminId) {
+    public List<UUID> endDuty(UUID staffId, UUID adminId, boolean again) {
         attendanceRepository.lockStaff(staffId);
         List<UUID> charge = chargeAssignmentRepository.findByNurseIdAndStatus(staffId, ChargeAssignmentStatus.ACTIVE).stream()
                 .map(ChargeAssignment::getWardId).distinct().toList();
         if (!charge.isEmpty()) return charge;
         Optional<Attendance> present = attendanceRepository.findByStaffIdAndStatus(staffId, AttendanceStatus.CLOCKED_IN);
         present.ifPresent(this::close);
+        if (again && present.isEmpty()) return List.of(); // in the audit log already
         auditLogService.log(adminId, "ADMIN", "ACCOUNT_SWITCHED_OFF", "Staff", staffId, present.map(Attendance::getWardId).orElse(null),
                 "Account of " + staffId + (present.isPresent() ? ", clocked out at the same time" : ""));
         return List.of();

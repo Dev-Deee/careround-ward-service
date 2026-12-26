@@ -28,7 +28,7 @@ public class StaffDutyGrpcService extends StaffDutyServiceGrpc.StaffDutyServiceI
             responseObserver.onError(Status.INVALID_ARGUMENT.withDescription("staff_id and admin_id must be UUIDs").asRuntimeException());
             return;
         }
-        List<UUID> charge = attendanceService.endDuty(staff, admin);
+        List<UUID> charge = attendanceService.endDuty(staff, admin, request.getAgain());
         responseObserver.onNext(EndDutyResponse.newBuilder().setEnded(charge.isEmpty())
                 .addAllChargeWardIds(charge.stream().map(UUID::toString).toList()).build());
         responseObserver.onCompleted();
