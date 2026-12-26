@@ -62,7 +62,7 @@ public class WardReadService {
                 : role != null ? attendanceRepository.findByWardIdAndStaffRole(wardId, role, p)
                 : attendanceRepository.findByWardId(wardId, p);
         return PageResponse.of(rows, a -> new AttendanceResponse(a.getId(), a.getStaffId(), a.getWardId(),
-                a.getShift().getName(), a.getClockInAt(), a.getClockOutAt(), a.getStatus(), a.getStaffRole()));
+                a.getShift().getName(), a.getClockInAt(), a.getClockOutAt(), a.getStatus(), a.getStaffRole(), a.getShift().getId()));
     }
 
     @Transactional(readOnly = true)

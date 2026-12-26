@@ -1,5 +1,6 @@
 package com.dayo.careround.wardservice.services;
 
+import java.util.Optional;
 import com.dayo.careround.wardservice.data.models.Attendance;
 import com.dayo.careround.wardservice.data.models.ShiftDefinition;
 import com.dayo.careround.wardservice.data.models.enums.AttendanceStatus;
@@ -68,8 +69,14 @@ public class AttendanceService {
         return new AttendanceResponse(
                 attendance.getId(), attendance.getStaffId(), attendance.getWardId(),
                 attendance.getShift().getName(), attendance.getClockInAt(),
-                attendance.getClockOutAt(), attendance.getStatus(), attendance.getStaffRole()
+                attendance.getClockOutAt(), attendance.getStatus(), attendance.getStaffRole(), attendance.getShift().getId()
         );
+    }
+
+    // The caller's own open record, if there is one.
+    @Transactional(readOnly = true)
+    public Optional<AttendanceResponse> mine(UUID staffId) {
+        return attendanceRepository.findByStaffIdAndStatus(staffId, AttendanceStatus.CLOCKED_IN).map(this::toResponse);
     }
 
     // The caller's own clock-out: blocked by the coverage gate and, for the charge nurse, by the handover gate.
