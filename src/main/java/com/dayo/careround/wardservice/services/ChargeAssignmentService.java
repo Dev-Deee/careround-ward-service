@@ -1,5 +1,6 @@
 package com.dayo.careround.wardservice.services;
 
+import com.dayo.careround.wardservice.grpc.StaffAccountClient;
 import com.dayo.careround.wardservice.data.models.ChargeAssignment;
 import com.dayo.careround.wardservice.data.models.ShiftDefinition;
 import com.dayo.careround.wardservice.data.models.enums.ChargeAssignmentStatus;
@@ -34,11 +35,13 @@ public class ChargeAssignmentService {
     private final AttendanceRepository attendanceRepository;
     private final AuditLogService auditLogService;
     private final ChargeSuccessionService chargeSuccessionService;
+    private final StaffAccountClient staffAccountClient;
 
     /**
      * Grant WARD_SUPERVISION for a ward. Allowed for an ADMIN with GRANT_PERMISSIONS, or for the nurse currently
      * holding charge on that ward handing it to another nurse who is clocked in on the ward (ward-service only knows
-     * a nurse's ward through attendance). A nurse cannot grant charge to themselves. Audited (chain of custody).
+     * a nurse's ward through attendance). A nurse cannot grant charge to themselves. An admin can choose only
+     * an active nurse assigned to the ward. Audited (chain of custody).
      */
     @Transactional
     public ChargeAssignmentResponse grant(CareRoundPrincipal caller, boolean adminWithGrantPermission,
@@ -50,6 +53,9 @@ public class ChargeAssignmentService {
         Optional<ChargeAssignment> current = chargeAssignmentRepository.findByWardIdAndStatus(request.wardId(), ChargeAssignmentStatus.ACTIVE);
         String actorRole;
         if ("ADMIN".equals(caller.role()) && adminWithGrantPermission) {
+            if (!staffAccountClient.isActiveNurseOf(request.nurseId(), request.wardId())) {
+                throw new NoEligibleNurseException("Charge can only be given to a nurse of this ward whose account is active");
+            }
             actorRole = "ADMIN";
         } else if ("NURSE".equals(caller.role()) && current.map(ca -> ca.getNurseId().equals(caller.userId())).orElse(false)) {
             if (request.nurseId().equals(caller.userId())) {

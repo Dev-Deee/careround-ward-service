@@ -1,0 +1,22 @@
+syntax = "proto3";
+
+package careround.auth;
+
+option java_package = "com.dayo.careround.wardservice.grpc";
+option java_multiple_files = true;
+
+// Served by auth-service (gRPC port 9095) for ward-service: may this person be put in charge of a ward?
+service StaffAccountService {
+  rpc GetStaffAccount (StaffAccountRequest) returns (StaffAccountResponse);
+}
+
+message StaffAccountRequest {
+  string user_id = 1;
+}
+
+message StaffAccountResponse {
+  bool found = 1;
+  string role = 2;    // NURSE | DOCTOR | ADMIN
+  bool active = 3;    // false while invited, and once switched off
+  string ward_id = 4; // the assigned ward; empty when there is none
+}

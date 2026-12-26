@@ -1,5 +1,7 @@
 package com.dayo.careround.wardservice.services;
 
+import com.dayo.careround.wardservice.data.models.ChargeAssignment;
+import java.util.List;
 import java.util.Optional;
 import com.dayo.careround.wardservice.data.models.Attendance;
 import com.dayo.careround.wardservice.data.models.ShiftDefinition;
@@ -134,6 +136,23 @@ public class AttendanceService {
         close(attendance);
         auditLogService.log(caller.userId(), actorRole, "COVERAGE_GATE_OVERRIDE", "Attendance", attendance.getId(),
                 attendance.getWardId(), "Clock-out of " + staffId + " authorised despite coverage/handover gate: " + reason);
+    }
+
+    /**
+     * The account is being switched off: the person no longer counts as present, whatever the staffing. While they hold
+     * charge nothing changes and the wards are returned: someone else must be in charge first.
+     */
+    @Transactional
+    public List<UUID> endDuty(UUID staffId, UUID adminId) {
+        attendanceRepository.lockStaff(staffId);
+        List<UUID> charge = chargeAssignmentRepository.findByNurseIdAndStatus(staffId, ChargeAssignmentStatus.ACTIVE).stream()
+                .map(ChargeAssignment::getWardId).distinct().toList();
+        if (!charge.isEmpty()) return charge;
+        Optional<Attendance> present = attendanceRepository.findByStaffIdAndStatus(staffId, AttendanceStatus.CLOCKED_IN);
+        present.ifPresent(this::close);
+        auditLogService.log(adminId, "ADMIN", "ACCOUNT_SWITCHED_OFF", "Staff", staffId, present.map(Attendance::getWardId).orElse(null),
+                "Account of " + staffId + (present.isPresent() ? ", clocked out at the same time" : ""));
+        return List.of();
     }
 
     private boolean isActiveChargeHolder(UUID wardId, UUID nurseId) {

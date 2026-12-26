@@ -13,7 +13,11 @@ Wards, shifts, attendance, charge nurses and handovers. HTTP 8083, gRPC 9093, DB
   verify ward ids), `ChargeVerificationService.IsActiveChargeNurse` (round, care-task) and
   `ChargeVerificationService.GetActiveChargeNurse` (`ward_id` → `{found, nurse_id}`; malformed id → `INVALID_ARGUMENT`;
   used by notification-service to send medication-overdue alerts to the charge nurse).
-- **gRPC clients:** patient-service (`GetAdmittedCount`, ward census), user-service (`GetMostSeniorNurse`).
+- `StaffDutyService.EndDuty` (auth-service, when an account is switched off) clocks the person out; while they hold charge it changes
+  nothing and names the wards.
+- **gRPC clients:** patient-service (`GetAdmittedCount`, ward census), user-service (`GetMostSeniorNurse`), auth-service
+  (`GetStaffAccount`: an admin can give charge only to an active nurse assigned to that ward; 409 otherwise, 503 without an answer).
+- **Time zone:** shift times are Lagos time (`app.hospital.time-zone`), also in a container that runs in UTC.
 - **Scheduled:** `ChargeSuccessionScheduler` (fills a vacant charge role when its window closes).
 - The ward id used across services is the ward's **publicId**.
 
@@ -30,7 +34,7 @@ Paged lists use `page` (0-based) and `size` (default 20, max 100; larger is clam
 | `GET /api/v1/handovers?wardId&status&page&size` | ADMIN, or the ward's active charge nurse | `status` `PENDING`/`HANDED_OVER`. Newest `initiatedAt` first. |
 | `GET /api/v1/handovers/{publicId}` | the outgoing/incoming nurse named on it, the ward's active charge nurse, or ADMIN | Handover plus shift names and `notes [{id, patientId, note, urgency}]`, URGENT → WATCH → ROUTINE. |
 | `GET /api/v1/wards?page&size` | any authenticated | With `page` or `size`: the envelope, sorted by name (the database's `en_US` collation, which ignores spaces at the first level). Without either: the old bare array (**deprecated**, kept for existing callers). |
-| `GET /api/v1/wards/audit?wardId&actorId&action&from&to&page&size` | ADMIN with `VIEW_AUDIT_LOGS` | Changes of charge (`CHARGE_GRANTED`, `CHARGE_TRANSFERRED`, `CHARGE_CLAIMED`, `CHARGE_AUTO_ASSIGNED`) and staffing overrides (`COVERAGE_GATE_OVERRIDE`), newest first. Read only. |
+| `GET /api/v1/wards/audit?wardId&actorId&action&from&to&page&size` | ADMIN with `VIEW_AUDIT_LOGS` | Changes of charge (`CHARGE_GRANTED`, `CHARGE_TRANSFERRED`, `CHARGE_CLAIMED`, `CHARGE_AUTO_ASSIGNED`) and staffing overrides (`COVERAGE_GATE_OVERRIDE`), accounts switched off (`ACCOUNT_SWITCHED_OFF`), ward phone numbers (`WARD_PHONE_CHANGED`), newest first. Read only. |
 
 Unknown ward → 404; a non-supervisor → 403; missing `wardId` or a bad enum → 400.
 
