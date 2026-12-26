@@ -1,5 +1,6 @@
 package com.dayo.careround.wardservice.services;
 
+import org.springframework.beans.factory.annotation.Value;
 import com.dayo.careround.wardservice.data.models.ShiftDefinition;
 import com.dayo.careround.wardservice.data.repositories.ShiftDefinitionRepository;
 import com.dayo.careround.wardservice.exception.NoActiveShiftException;
@@ -15,8 +16,12 @@ public class ShiftResolutionService {
 
     private final ShiftDefinitionRepository shiftDefinitionRepository;
 
+    java.time.Clock clock = java.time.Clock.systemUTC();
+    @Value("${app.hospital.time-zone:Africa/Lagos}")
+    java.time.ZoneId zone = java.time.ZoneId.of("Africa/Lagos");
+
     public ShiftDefinition resolveCurrentShift() {
-        LocalTime now = LocalTime.now();
+        LocalTime now = LocalTime.now(clock.withZone(zone)); // the hospital's time, whatever the server is set to
         List<ShiftDefinition> shifts = shiftDefinitionRepository.findAll();
 
         return shifts.stream()
