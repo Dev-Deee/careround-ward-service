@@ -4,6 +4,10 @@ import net.devh.boot.grpc.client.inject.GrpcClient;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
+import com.dayo.careround.authservice.grpc.StaffAccountRequest;
+import com.dayo.careround.authservice.grpc.StaffAccountResponse;
+import com.dayo.careround.authservice.grpc.StaffAccountServiceGrpc;
+
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
