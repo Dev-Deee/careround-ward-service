@@ -15,6 +15,7 @@ import com.dayo.careround.wardservice.services.CoverageGateService;
 import com.dayo.careround.wardservice.services.ShiftResolutionService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -30,6 +31,7 @@ import static org.mockito.Mockito.when;
 
 /** The real database: clocking in and out, and what an old handover is worth. */
 @SpringBootTest
+@EnabledIfEnvironmentVariable(named = "CI", matches = "true") // migrates and writes rows: only where the database is thrown away
 class WardServiceApplicationTests {
 
     @Autowired private AttendanceService service;
