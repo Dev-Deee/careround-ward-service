@@ -1,5 +1,8 @@
 package com.dayo.careround.wardservice.controllers;
 
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import com.dayo.careround.wardservice.security.CareRoundPrincipal;
+import com.dayo.careround.wardservice.dto.request.WardPhoneRequest;
 import com.dayo.careround.wardservice.dto.request.CreateWardRequest;
 import com.dayo.careround.wardservice.dto.response.WardResponse;
 import com.dayo.careround.wardservice.services.WardService;
@@ -27,6 +30,14 @@ public class WardController {
     @PreAuthorize("hasRole('ADMIN') and hasAuthority('PERM_MANAGE_SYSTEM_CONFIG')")
     public ResponseEntity<WardResponse> create(@Valid @RequestBody CreateWardRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(wardService.create(request));
+    }
+
+    // Additive, so that a ward made without a number can get one.
+    @PutMapping("/{publicId}/phone")
+    @PreAuthorize("hasRole('ADMIN') and hasAuthority('PERM_MANAGE_SYSTEM_CONFIG')")
+    public ResponseEntity<WardResponse> setPhone(@PathVariable UUID publicId, @Valid @RequestBody WardPhoneRequest request,
+                                                 @AuthenticationPrincipal CareRoundPrincipal principal) {
+        return ResponseEntity.ok(wardService.setPhone(publicId, request.phone(), principal.userId()));
     }
 
     @GetMapping("/{publicId}")

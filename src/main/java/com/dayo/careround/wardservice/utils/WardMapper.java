@@ -16,11 +16,16 @@ public class WardMapper {
         Ward ward = new Ward();
         ward.setName(request.name());
         ward.setCapacity(request.capacity());
+        ward.setPhone(phone(request.phone()));
         return ward;
     }
 
+    public static String phone(String entered) {
+        return entered == null || entered.isBlank() ? null : entered.strip();
+    }
+
     public static WardResponse toWardResponse(Ward ward) {
-        return new WardResponse(ward.getPublicId(), ward.getName(), ward.getCapacity());
+        return new WardResponse(ward.getPublicId(), ward.getName(), ward.getCapacity(), ward.getPhone());
     }
 
     public static ShiftDefinition toShiftDefinition(CreateShiftDefinitionRequest request) {

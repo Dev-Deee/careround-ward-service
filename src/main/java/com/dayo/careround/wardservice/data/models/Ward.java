@@ -22,4 +22,8 @@ public class Ward {
 
     @Column(nullable = false)
     private int capacity;
+
+    // The ward's desk, for an administrator who has to call it. Optional.
+    @Column(length = 40)
+    private String phone;
 }
