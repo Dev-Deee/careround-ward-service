@@ -1,5 +1,8 @@
 package com.dayo.careround.wardservice.services;
 
+import org.springframework.security.access.AccessDeniedException;
+import com.dayo.careround.wardservice.dto.response.ChargeVacancyResponse;
+import com.dayo.careround.wardservice.data.models.enums.StaffingRole;
 import com.dayo.careround.wardservice.data.models.Attendance;
 import com.dayo.careround.wardservice.data.models.ChargeAssignment;
 import com.dayo.careround.wardservice.data.models.ChargeSuccessionWindow;
@@ -63,16 +66,12 @@ public class ChargeSuccessionService {
      */
     @Transactional
     public void claim(UUID wardId, UUID claimingNurseId) {
+        chargeAssignmentRepository.lockWard(wardId); // two nurses tapping at once: the second finds nothing to claim
         ChargeSuccessionWindow window = successionWindowRepository
                 .findByWardIdAndStatus(wardId, SuccessionStatus.OPEN)
                 .orElseThrow(() -> new SuccessionWindowNotFoundException("No open succession window for this ward"));
 
-        boolean isClockedIn = attendanceRepository
-                .findByStaffIdAndStatus(claimingNurseId, AttendanceStatus.CLOCKED_IN)
-                .filter(a -> a.getWardId().equals(wardId)
-                        && a.getStaffRole() == com.dayo.careround.wardservice.data.models.enums.StaffingRole.NURSE)
-                .isPresent();
-        if (!isClockedIn) {
+        if (!isClockedInNurse(wardId, claimingNurseId)) {
             throw new NoEligibleNurseException("Only a nurse currently clocked in on this ward may claim charge");
         }
 
@@ -96,7 +95,10 @@ public class ChargeSuccessionService {
         List<ChargeSuccessionWindow> expired = successionWindowRepository
                 .findByStatusAndClaimDeadlineBefore(SuccessionStatus.OPEN, Instant.now());
 
-        for (ChargeSuccessionWindow window : expired) {
+        for (ChargeSuccessionWindow found : expired) {
+            chargeAssignmentRepository.lockWard(found.getWardId());
+            ChargeSuccessionWindow window = successionWindowRepository.findByWardIdAndStatus(found.getWardId(), SuccessionStatus.OPEN).orElse(null);
+            if (window == null || window.getClaimDeadline().isAfter(Instant.now())) continue; // claimed or closed while this waited
             List<Attendance> eligible = attendanceRepository
                     .findByWardIdAndStaffRoleAndStatus(window.getWardId(),
                             com.dayo.careround.wardservice.data.models.enums.StaffingRole.NURSE,
@@ -120,6 +122,36 @@ public class ChargeSuccessionService {
                     "ChargeSuccessionWindow", window.getId(), window.getWardId(),
                     "Auto-assigned after claim window expired unclaimed — resolved via grade+clock-in tie-break");
         }
+    }
+
+    /** For a nurse clocked in on the ward: is charge open to claim, and until when. */
+    @Transactional
+    public ChargeVacancyResponse vacancy(UUID wardId, UUID nurseId) {
+        if (!isClockedInNurse(wardId, nurseId)) {
+            throw new AccessDeniedException("Only a nurse clocked in on this ward can see this");
+        }
+        return successionWindowRepository.findByWardIdAndStatus(wardId, SuccessionStatus.OPEN)
+                .map(w -> new ChargeVacancyResponse(wardId, true, w.getOpenedAt(), w.getClaimDeadline(), w.getVacatedNurseId()))
+                .orElseGet(() -> new ChargeVacancyResponse(wardId, false, null, null, null));
+    }
+
+    /**
+     * The ward has a charge nurse again without a claim: charge was given to someone, or the missing nurse clocked in.
+     * Otherwise the window would still pass charge on when it runs out. Call it with the ward locked.
+     */
+    @Transactional
+    public void closeWindow(UUID wardId, UUID chargeNurseId) {
+        successionWindowRepository.findByWardIdAndStatus(wardId, SuccessionStatus.OPEN).ifPresent(window -> {
+            window.setStatus(SuccessionStatus.CLAIMED);
+            window.setClaimedByNurseId(chargeNurseId);
+            successionWindowRepository.save(window);
+        });
+    }
+
+    private boolean isClockedInNurse(UUID wardId, UUID nurseId) {
+        return attendanceRepository.findByStaffIdAndStatus(nurseId, AttendanceStatus.CLOCKED_IN)
+                .filter(a -> a.getWardId().equals(wardId) && a.getStaffRole() == StaffingRole.NURSE)
+                .isPresent();
     }
 
     private void grantCharge(UUID wardId, ShiftDefinition shift, UUID nurseId, UUID grantedBy) {

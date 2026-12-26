@@ -33,6 +33,7 @@ public class ChargeAssignmentService {
     private final WardRepository wardRepository;
     private final AttendanceRepository attendanceRepository;
     private final AuditLogService auditLogService;
+    private final ChargeSuccessionService chargeSuccessionService;
 
     /**
      * Grant WARD_SUPERVISION for a ward. Allowed for an ADMIN with GRANT_PERMISSIONS, or for the nurse currently
@@ -45,6 +46,7 @@ public class ChargeAssignmentService {
         if (wardRepository.findByPublicId(request.wardId()).isEmpty()) {
             throw new WardNotFoundException("No ward with that id");
         }
+        chargeAssignmentRepository.lockWard(request.wardId());
         Optional<ChargeAssignment> current = chargeAssignmentRepository.findByWardIdAndStatus(request.wardId(), ChargeAssignmentStatus.ACTIVE);
         String actorRole;
         if ("ADMIN".equals(caller.role()) && adminWithGrantPermission) {
@@ -85,6 +87,7 @@ public class ChargeAssignmentService {
         assignment.setGrantedAt(Instant.now());
 
         chargeAssignmentRepository.save(assignment);
+        chargeSuccessionService.closeWindow(request.wardId(), request.nurseId());
         auditLogService.log(caller.userId(), actorRole, current.isPresent() ? "CHARGE_TRANSFERRED" : "CHARGE_GRANTED",
                 "ChargeAssignment", assignment.getId(), request.wardId(),
                 "Charge granted to " + request.nurseId() + current.map(ca -> " (from " + ca.getNurseId() + ")").orElse(""));

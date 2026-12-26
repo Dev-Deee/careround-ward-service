@@ -26,6 +26,7 @@ Paged lists use `page` (0-based) and `size` (default 20, max 100; larger is clam
 |---|---|---|
 | `GET /api/v1/attendance?wardId&status&role&page&size` | ADMIN, or the ward's active charge nurse | `status` `CLOCKED_IN`/`CLOCKED_OUT`, `role` `NURSE`/`DOCTOR`, both optional. Newest `clockInAt` first. Items add `staffRole`. |
 | `GET /api/v1/attendance/mine` | NURSE, DOCTOR | The caller's own open record (with `shiftId`), or 204 when not clocked in. |
+| `GET /api/v1/charge-succession?wardId` | a nurse clocked in on the ward | `{wardId, open, openedAt, claimBy, absentNurseId}`. `open` = the charge nurse did not clock in and any nurse here may claim charge; after `claimBy` the most senior one gets it. Giving charge to someone, or the missing nurse clocking in, closes it. |
 | `GET /api/v1/handovers?wardId&status&page&size` | ADMIN, or the ward's active charge nurse | `status` `PENDING`/`HANDED_OVER`. Newest `initiatedAt` first. |
 | `GET /api/v1/handovers/{publicId}` | the outgoing/incoming nurse named on it, the ward's active charge nurse, or ADMIN | Handover plus shift names and `notes [{id, patientId, note, urgency}]`, URGENT → WATCH → ROUTINE. |
 | `GET /api/v1/wards?page&size` | any authenticated | With `page` or `size`: the envelope, sorted by name (the database's `en_US` collation, which ignores spaces at the first level). Without either: the old bare array (**deprecated**, kept for existing callers). |

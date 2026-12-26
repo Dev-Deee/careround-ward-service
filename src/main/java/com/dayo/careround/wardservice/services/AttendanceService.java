@@ -32,6 +32,7 @@ public class AttendanceService {
     private final HandoverService handoverService;
     private final AuditLogService auditLogService;
     private final ShiftResolutionService shiftResolutionService;
+    private final ChargeSuccessionService chargeSuccessionService;
 
     @Transactional
     public AttendanceResponse clockIn(CareRoundPrincipal caller, ClockInRequest request) {
@@ -47,6 +48,7 @@ public class AttendanceService {
             throw new AccessDeniedException("staffRole must match your role (" + role + ")");
         }
         UUID staffId = caller.userId();
+        attendanceRepository.lockStaff(staffId); // a double tap must not clock the same person in twice
         if (attendanceRepository.findByStaffIdAndStatus(staffId, AttendanceStatus.CLOCKED_IN).isPresent()) {
             throw new AlreadyClockedInException("This staff member is already clocked in");
         }
@@ -62,6 +64,8 @@ public class AttendanceService {
         attendance.setStatus(AttendanceStatus.CLOCKED_IN);
 
         attendanceRepository.save(attendance);
+        chargeAssignmentRepository.lockWard(wardId);
+        if (isActiveChargeHolder(wardId, staffId)) chargeSuccessionService.closeWindow(wardId, staffId); // late, but here
         return toResponse(attendance);
     }
 
