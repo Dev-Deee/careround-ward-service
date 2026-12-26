@@ -10,11 +10,14 @@ import com.dayo.careround.wardservice.exception.SuccessionWindowNotFoundExceptio
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.transaction.TransactionStatus;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -29,7 +32,7 @@ class ChargeVacancyTest {
     private final ChargeAssignmentRepository charge = mock(ChargeAssignmentRepository.class);
     private final AttendanceRepository attendance = mock(AttendanceRepository.class);
     private final NurseSeniorityClient seniority = mock(NurseSeniorityClient.class);
-    private final ChargeSuccessionService service = new ChargeSuccessionService(windows, charge, attendance, mock(AuditLogService.class), seniority);
+    private final ChargeSuccessionService service = new ChargeSuccessionService(windows, charge, attendance, mock(AuditLogService.class), seniority, transaction());
     private final UUID ward = UUID.randomUUID(), nurse = UUID.randomUUID();
     private final ChargeSuccessionWindow window = new ChargeSuccessionWindow();
 
@@ -87,14 +90,77 @@ class ChargeVacancyTest {
         verify(charge, times(1)).save(argThat((ChargeAssignment a) -> a.getStatus() == ChargeAssignmentStatus.ACTIVE));
     }
 
-    @Test
-    void anExpiredWindowThatWasClosedMeanwhileAssignsNobody() {
+    private static TransactionTemplate transaction() {
+        TransactionTemplate t = mock(TransactionTemplate.class);
+        doAnswer(i -> { i.<Consumer<TransactionStatus>>getArgument(0).accept(null); return null; }).when(t).executeWithoutResult(any());
+        return t;
+    }
+
+    private void expired() {
         window.setClaimDeadline(Instant.now().minusSeconds(1));
         when(windows.findByStatusAndClaimDeadlineBefore(any(), any())).thenReturn(List.of(window));
+        Attendance a = attendance.findByStaffIdAndStatus(nurse, AttendanceStatus.CLOCKED_IN).orElseThrow();
+        when(attendance.findByWardIdAndStaffRoleAndStatus(ward, StaffingRole.NURSE, AttendanceStatus.CLOCKED_IN)).thenReturn(List.of(a));
+        when(seniority.getMostSeniorNurseId(any())).thenReturn(nurse);
+    }
+
+    private void holds(UUID who) {
+        ChargeAssignment a = new ChargeAssignment();
+        a.setWardId(ward);
+        a.setNurseId(who);
+        a.setStatus(ChargeAssignmentStatus.ACTIVE);
+        when(charge.findByWardIdAndStatus(ward, ChargeAssignmentStatus.ACTIVE)).thenReturn(Optional.of(a));
+    }
+
+    @Test
+    void anExpiredWindowThatWasClosedMeanwhileAssignsNobody() {
+        expired();
         doAnswer(i -> { service.closeWindow(ward, nurse); return 1; }).when(charge).lockWard(ward); // given to someone while this waited
         service.resolveExpiredWindows();
-        verifyNoInteractions(seniority);
         verify(charge, never()).save(any());
         assertThat(window.getClaimedByNurseId()).isEqualTo(nurse);
+    }
+
+    @Test
+    void anExpiredWindowPassesChargeOnAndAsksBeforeItLocks() {
+        expired();
+        holds(window.getVacatedNurseId());
+        service.resolveExpiredWindows();
+        verify(charge).save(argThat((ChargeAssignment a) -> a.getStatus() == ChargeAssignmentStatus.ACTIVE && nurse.equals(a.getNurseId())));
+        var order = inOrder(seniority, attendance, charge);
+        order.verify(seniority).getMostSeniorNurseId(any());
+        order.verify(attendance).lockStaff(nurse);
+        order.verify(charge).lockWard(ward);
+    }
+
+    @Test
+    void chargeIsNeverTakenFromAnyoneWhoIsHere() {
+        expired();
+        UUID holder = UUID.randomUUID();
+        present(holder, ward, StaffingRole.NURSE);
+        holds(holder);
+        service.resolveExpiredWindows();
+        verify(charge, never()).save(any());
+        assertThat(window.getStatus()).isEqualTo(SuccessionStatus.CLAIMED);
+
+        service.openSuccessionWindow(ward, null, holder);                      // clocked in since it was noticed
+        service.openSuccessionWindow(ward, null, UUID.randomUUID());           // no longer the holder
+        verify(windows, never()).save(argThat(w -> w != window));
+        UUID gone = UUID.randomUUID();
+        holds(gone);
+        service.openSuccessionWindow(ward, null, gone);
+        verify(windows).save(argThat(w -> w != window && gone.equals(w.getVacatedNurseId())));
+    }
+
+    @Test
+    void oneWardThatFailsDoesNotStopTheOthers() {
+        expired();
+        UUID bad = UUID.randomUUID();
+        ChargeSuccessionWindow broken = new ChargeSuccessionWindow();
+        broken.setWardId(bad);
+        when(windows.findByStatusAndClaimDeadlineBefore(any(), any())).thenReturn(List.of(broken, window));
+        when(attendance.findByWardIdAndStaffRoleAndStatus(bad, StaffingRole.NURSE, AttendanceStatus.CLOCKED_IN)).thenThrow(new IllegalStateException("away"));
+        service.resolveExpiredWindows();
+        assertThat(window.getStatus()).isEqualTo(SuccessionStatus.AUTO_ASSIGNED);
     }
 }

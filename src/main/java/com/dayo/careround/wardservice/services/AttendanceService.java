@@ -88,17 +88,17 @@ public class AttendanceService {
     // The caller's own clock-out: blocked by the coverage gate and, for the charge nurse, by the handover gate.
     @Transactional
     public void clockOut(UUID staffId) {
+        attendanceRepository.lockStaff(staffId); // charge given to this nurse meanwhile is seen here, or sees the clock-out
         Attendance attendance = attendanceRepository
                 .findByStaffIdAndStatus(staffId, AttendanceStatus.CLOCKED_IN)
                 .orElseThrow(() -> new NoActiveAttendanceException("You have no active clock-in"));
 
-        boolean isChargeNurse = chargeAssignmentRepository
+        Optional<ChargeAssignment> charge = chargeAssignmentRepository
                 .findByWardIdAndStatus(attendance.getWardId(), ChargeAssignmentStatus.ACTIVE)
-                .map(ca -> ca.getNurseId().equals(staffId))
-                .orElse(false);
+                .filter(ca -> ca.getNurseId().equals(staffId));
 
         // FR-10.5: charge nurse is double-gated — coverage AND supervision handover
-        if (isChargeNurse && !handoverService.isSupervisionHandedOver(attendance.getWardId(), staffId)) {
+        if (charge.isPresent() && !handoverService.isSupervisionHandedOver(attendance.getWardId(), staffId, charge.get().getGrantedAt())) {
             throw new ClockOutBlockedException("WARD_SUPERVISION must be handed over before clocking out");
         }
 
@@ -117,6 +117,7 @@ public class AttendanceService {
      */
     @Transactional
     public void overrideClockOut(CareRoundPrincipal caller, boolean adminWithConfigPermission, UUID staffId, String reason) {
+        attendanceRepository.lockStaff(staffId);
         Attendance attendance = attendanceRepository
                 .findByStaffIdAndStatus(staffId, AttendanceStatus.CLOCKED_IN)
                 .orElseThrow(() -> new NoActiveAttendanceException("That staff member has no active clock-in"));

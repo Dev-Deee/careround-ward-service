@@ -28,7 +28,9 @@ public class ChargeVacancyDetectionService {
         List<ChargeAssignment> activeAssignments = chargeAssignmentRepository
                 .findAll().stream()
                 .filter(ca -> ca.getStatus() == ChargeAssignmentStatus.ACTIVE)
-                .filter(ca -> ca.getShift().getId().equals(currentShift.getId()))
+                // Expected now, or was here and has gone home. A nurse given a later shift in advance is not missing yet.
+                .filter(ca -> ca.getShift().getId().equals(currentShift.getId())
+                        || attendanceRepository.existsByStaffIdAndWardIdAndClockOutAtGreaterThanEqual(ca.getNurseId(), ca.getWardId(), ca.getGrantedAt()))
                 .toList();
 
         for (ChargeAssignment assignment : activeAssignments) {

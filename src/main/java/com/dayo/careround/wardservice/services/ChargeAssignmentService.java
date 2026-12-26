@@ -49,6 +49,8 @@ public class ChargeAssignmentService {
         if (wardRepository.findByPublicId(request.wardId()).isEmpty()) {
             throw new WardNotFoundException("No ward with that id");
         }
+        // The person first, then the ward, everywhere: not given to someone who is leaving or being switched off at this moment.
+        attendanceRepository.lockStaff(request.nurseId());
         chargeAssignmentRepository.lockWard(request.wardId());
         Optional<ChargeAssignment> current = chargeAssignmentRepository.findByWardIdAndStatus(request.wardId(), ChargeAssignmentStatus.ACTIVE);
         String actorRole;
